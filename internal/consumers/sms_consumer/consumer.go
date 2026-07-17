@@ -17,6 +17,14 @@ import (
 type send func(context.Context, domain.SMS, dto.Message, smsproviders.SmsSender) error
 
 func (c Consumer) Consume(ctx context.Context, message dto.Message, retry, maxRetry int) error {
+	// Retry/idempotency contract:
+	//   - Terminal database states (sent, failed, expired) are never processed again.
+	//   - FailAndRefund is an atomic, idempotent transition, so retries cannot
+	//     refund the same SMS more than once.
+	//   - The provider call itself is NOT exactly-once yet. If the provider accepts
+	//     the SMS but persisting the sent status fails, Asynq may retry and send a
+	//     duplicate. Provider adapters must accept message.Id as an idempotency key
+	//     before this queued task can be considered fully retry-safe.
 	c.logger.Info("consuming sms message", log.J{
 		"id": message.Id,
 	})

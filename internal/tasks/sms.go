@@ -107,6 +107,10 @@ func (w *Worker) StartWorker(prefix string) error {
 }
 
 func (w *Worker) HandleTask(ctx context.Context, t *asynq.Task) error {
+	// Returning an error asks Asynq to retry this task. Consume protects terminal
+	// database transitions and refunds from duplicate execution, but provider-side
+	// delivery requires an idempotency key based on dto.Message.Id for full
+	// exactly-once behavior. See sms_consumer.Consumer.Consume.
 	retry, _ := asynq.GetRetryCount(ctx)
 	maxRetry, _ := asynq.GetMaxRetry(ctx)
 
