@@ -25,10 +25,13 @@ type ProviderRepository interface {
 
 type SmsRepository interface {
 	CommonBehaviourRepository[model.SMS, domain.SMS]
-	UpdateStatus(c context.Context, id uint, status domain.NotificationStatus) error
+	ClaimForDelivery(ctx context.Context, id uint) (bool, error)
+	MarkSent(ctx context.Context, id uint) error
+	MarkRetry(ctx context.Context, id uint) error
 	Create(ctx context.Context, sms domain.SMS) (domain.SMS, error)
 	Accept(ctx context.Context, sms domain.SMS, price uint) (domain.SMS, error)
 	FailAndRefund(ctx context.Context, id, clientID, amount uint) error
+	ExpireAndRefund(ctx context.Context, id, clientID, amount uint) error
 	GetByID(ctx context.Context, id uint) (domain.SMS, error)
 	CountSince(ctx context.Context, since time.Time) (int, error)
 	WithDB(db *gorm.DB) SmsRepository

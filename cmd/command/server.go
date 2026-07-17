@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"notification/internal/api/rest"
+	health_handler "notification/internal/api/rest/handlers/health"
 	template_handler "notification/internal/api/rest/handlers/template"
 	"notification/internal/api/rest/middleware"
 	"notification/internal/api/rest/transformer"
 	"notification/internal/config"
 	"notification/internal/repositories"
 	clientservice "notification/internal/services/client"
+	health_service "notification/internal/services/health"
 	sms_service "notification/internal/services/sms"
 	template_service "notification/internal/services/template"
 	"notification/internal/tasks"
@@ -74,12 +76,14 @@ func (cmd Server) main(ctx context.Context, cfg *config.Config) {
 	logger = arvanlog.NewStdOutLogger(cfg.LogLevel, "notification::api:response-formatter-pkg")
 	responseFormatter := response_formatter.NewResponseFormatter(logger)
 	templateHandler := template_handler.New(templateService, responseFormatter, templateTransformer)
+	healthHandler := health_handler.NewHealthHandler(health_service.New())
 
 	internalMiddleware := middleware.NewInternalMiddleware(clientService)
 	throttleMiddleware := middleware.NewThrottleMiddleware(smsService, cfg.Throttle, responseFormatter)
 
 	logger = arvanlog.NewStdOutLogger(cfg.LogLevel, "notification:api:server")
 	server := rest.New(logger, cfg.TrustedProxies)
+	server.SetupMonitoringRoutes(healthHandler)
 	server.SetupAPIRoutes(
 		templateHandler,
 		internalMiddleware,

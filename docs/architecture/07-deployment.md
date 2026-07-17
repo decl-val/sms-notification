@@ -56,5 +56,5 @@ flowchart TB
 - `asynq.Server.Run` owns worker lifecycle; explicit signal handling is delegated to Asynq.
 - Every process initializes configuration, stdout logging, and Sentry.
 - API and worker startup run database migrations. Multiple simultaneous starts therefore depend on migration-library locking behavior.
-- The health handler exists, but `SetupMonitoringRoutes` is never called by the server composition root; `/health` is not currently exposed.
+- `/health` is registered by the server composition root. Its current service is a liveness-style stub and does not yet verify PostgreSQL or Redis readiness.
 - Secrets, deployment manifests, TLS termination, Redis HA, PostgreSQL HA, backup, and restore policies are outside this repository.

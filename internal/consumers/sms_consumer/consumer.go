@@ -77,9 +77,19 @@ func (c Consumer) Consume(ctx context.Context, message dto.Message, retry, maxRe
 		return constants.ErrUnsupportedSmsType
 	}
 
+	// Claim immediately before the external side effect. Preparation failures
+	// above remain retriable without leaving the SMS stuck in processing.
+	claimed, err := c.smsRepository.ClaimForDelivery(ctx, sms.ID)
+	if err != nil {
+		return err
+	}
+	if !claimed {
+		return constants.ErrWrongStatus
+	}
+
 	err = sendFunc(ctx, sms, message, driver)
 	if err == nil {
-		err = c.smsRepository.UpdateStatus(ctx, sms.ID, domain.NotificationStatusSent)
+		err = c.smsRepository.MarkSent(ctx, sms.ID)
 
 		if err != nil {
 			c.logger.Error("failed to update sms status", log.J{
@@ -102,20 +112,18 @@ func (c Consumer) Consume(ctx context.Context, message dto.Message, retry, maxRe
 		status = domain.NotificationStatusFailed
 	}
 
-	if sms.Status != status {
-		var updateErr error
-		if status == domain.NotificationStatusFailed {
-			updateErr = c.smsRepository.FailAndRefund(ctx, sms.ID, sms.Client.ID, constants.SmsPrice)
-		} else {
-			updateErr = c.smsRepository.UpdateStatus(ctx, sms.ID, status)
-		}
-		if updateErr != nil {
-			c.logger.Error("failed to update sms status", log.J{
-				"error": updateErr.Error(),
-				"id":    sms.ID,
-			})
-			return updateErr
-		}
+	var updateErr error
+	if status == domain.NotificationStatusFailed {
+		updateErr = c.smsRepository.FailAndRefund(ctx, sms.ID, sms.Client.ID, constants.SmsPrice)
+	} else {
+		updateErr = c.smsRepository.MarkRetry(ctx, sms.ID)
+	}
+	if updateErr != nil {
+		c.logger.Error("failed to update sms status", log.J{
+			"error": updateErr.Error(),
+			"id":    sms.ID,
+		})
+		return updateErr
 	}
 	if status == domain.NotificationStatusFailed {
 		c.logger.Warn("backoff from retrying sms notification", log.J{
@@ -175,7 +183,7 @@ func (c Consumer) isMessageExpired(ctx context.Context, sms domain.SMS) (bool, e
 	log.Warn("sms expiration reached before sending", log.J{
 		"sms_id": sms.ID,
 	})
-	if err := c.smsRepository.UpdateStatus(ctx, sms.ID, domain.NotificationStatusExpired); err != nil {
+	if err := c.smsRepository.ExpireAndRefund(ctx, sms.ID, sms.Client.ID, constants.SmsPrice); err != nil {
 		c.logger.Error("failed to update sms status", log.J{
 			"error": err.Error(),
 		})

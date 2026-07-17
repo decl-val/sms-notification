@@ -22,16 +22,15 @@
 
 ## Prioritized risks and recommended evolution
 
-1. **Fix the status enum migration.** Add `retry` and `expired` (and decide whether to remove/retain `success`) before relying on failure or expiry behavior.
-2. **Implement real provider adapters with idempotency.** Pass SMS id as the gateway idempotency key where supported; classify permanent versus transient provider errors.
+1. **Implement real provider adapters with idempotency.** Pass SMS id as the gateway idempotency key where supported; classify permanent versus transient provider errors.
+2. **Reconcile stale processing messages.** A process crash after provider acceptance but before persisting `sent` can leave a row in `processing`; reconcile it using the provider request id/status API without blindly resending.
 3. **Close the PostgreSQL/Redis dual-write gap.** Use a transactional outbox and dispatcher, or a reconciliation job for charged pending rows without tasks.
-4. **Wire health/readiness endpoints.** Readiness should verify PostgreSQL and Redis; liveness should avoid dependency checks. Protect diagnostic details as appropriate.
+4. **Add dependency-aware readiness.** `/health` is registered, but its current service returns healthy without checking PostgreSQL or Redis.
 5. **Fix client lookup semantics.** `GetClientByApiKey` uses GORM `Find`, which can return a zero-value client without `ErrRecordNotFound`; use `First` or check `RowsAffected` so unknown keys reliably yield 403.
-6. **Define expiry charging policy.** Current expiration stops delivery without a refund. Make this an explicit business rule or refund atomically.
-7. **Replace database-count throttling.** For scale and per-client fairness, use an atomic Redis limiter keyed by client/tier; document behavior during Redis failure.
-8. **Separate migrations from every replica startup.** Run migrations as a controlled deployment step once operational maturity requires it.
-9. **Protect credentials and personal data.** Hash or otherwise protect API keys, redact mobile/content from telemetry, define retention, and rotate seeded development keys.
-10. **Add end-to-end tests.** Cover atomic acceptance, queue routing, retry exhaustion, refund idempotency, expiry, unknown API keys, and process-crash reconciliation.
+6. **Replace database-count throttling.** For scale and per-client fairness, use an atomic Redis limiter keyed by client/tier; document behavior during Redis failure.
+7. **Separate migrations from every replica startup.** Run migrations as a controlled deployment step once operational maturity requires it.
+8. **Protect credentials and personal data.** Hash or otherwise protect API keys, redact mobile/content from telemetry, define retention, and rotate seeded development keys.
+9. **Add end-to-end tests.** Cover atomic acceptance, queue routing, retry exhaustion, refund idempotency, expiry, unknown API keys, and process-crash reconciliation.
 
 ## Explicitly out of scope or not implemented
 
