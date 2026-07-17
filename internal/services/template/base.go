@@ -17,6 +17,7 @@ type Bus interface {
 type smsRepository interface {
 	Create(c context.Context, sms domain.SMS) (domain.SMS, error)
 	Accept(c context.Context, sms domain.SMS, price uint) (domain.SMS, error)
+	FailAndRefund(c context.Context, id, clientID, amount uint) error
 }
 type clientRepository interface {
 	UpdateBalance(ctx context.Context, amount uint, clientId uint) error

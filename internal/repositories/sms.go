@@ -27,9 +27,6 @@ func (s smsRepository) Create(ctx context.Context, sms domain.SMS) (domain.SMS, 
 	return s.create(ctx, s.db, sms)
 }
 
-// Accept atomically reserves the SMS price and persists the accepted message.
-// The conditional update is the final balance guard: unlike an API-layer
-// pre-check, it remains correct when multiple requests race for the last credit.
 func (s smsRepository) Accept(ctx context.Context, sms domain.SMS, price uint) (domain.SMS, error) {
 	var accepted domain.SMS
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -89,6 +86,27 @@ func (s smsRepository) GetByID(ctx context.Context, id uint) (domain.SMS, error)
 
 func (s smsRepository) UpdateStatus(c context.Context, id uint, status domain.NotificationStatus) error {
 	return s.db.WithContext(c).Model(&model.SMS{}).Where("id = ?", id).Update("status", status.String()).Error
+}
+
+func (s smsRepository) FailAndRefund(ctx context.Context, id, clientID, amount uint) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		result := tx.Model(&model.SMS{}).
+			Where("id = ? AND client_id = ? AND status NOT IN ?", id, clientID, []string{
+				domain.NotificationStatusSent.String(),
+				domain.NotificationStatusFailed.String(),
+			}).
+			Update("status", domain.NotificationStatusFailed.String())
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return nil
+		}
+
+		return tx.Model(&model.Client{}).
+			Where("id = ?", clientID).
+			Update("balance", gorm.Expr("balance + ?", amount)).Error
+	})
 }
 
 func (s smsRepository) CountSince(ctx context.Context, since time.Time) (int, error) {

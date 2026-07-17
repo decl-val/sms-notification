@@ -102,7 +102,14 @@ func (s Service) SendWithRowTemplate(ctx context.Context, client domain.Client, 
 	if client.IsVip {
 		priority = tasks.HighPriority
 	}
-	return s.bus.Enqueue(t, queueType, priority)
+	if err := s.bus.Enqueue(t, queueType, priority); err != nil {
+		if refundErr := s.SmsRepository.FailAndRefund(ctx, sms.ID, client.ID, constants.SmsPrice); refundErr != nil {
+			return fmt.Errorf("enqueue sms: %v; fail and refund: %w", err, refundErr)
+		}
+		return err
+	}
+
+	return nil
 
 }
 

@@ -28,6 +28,7 @@ type SmsRepository interface {
 	UpdateStatus(c context.Context, id uint, status domain.NotificationStatus) error
 	Create(ctx context.Context, sms domain.SMS) (domain.SMS, error)
 	Accept(ctx context.Context, sms domain.SMS, price uint) (domain.SMS, error)
+	FailAndRefund(ctx context.Context, id, clientID, amount uint) error
 	GetByID(ctx context.Context, id uint) (domain.SMS, error)
 	CountSince(ctx context.Context, since time.Time) (int, error)
 	WithDB(db *gorm.DB) SmsRepository

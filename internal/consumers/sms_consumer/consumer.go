@@ -95,12 +95,18 @@ func (c Consumer) Consume(ctx context.Context, message dto.Message, retry, maxRe
 	}
 
 	if sms.Status != status {
-		if err := c.smsRepository.UpdateStatus(ctx, sms.ID, status); err != nil {
+		var updateErr error
+		if status == domain.NotificationStatusFailed {
+			updateErr = c.smsRepository.FailAndRefund(ctx, sms.ID, sms.Client.ID, constants.SmsPrice)
+		} else {
+			updateErr = c.smsRepository.UpdateStatus(ctx, sms.ID, status)
+		}
+		if updateErr != nil {
 			c.logger.Error("failed to update sms status", log.J{
-				"error": err.Error(),
+				"error": updateErr.Error(),
 				"id":    sms.ID,
 			})
-			return err
+			return updateErr
 		}
 	}
 	if status == domain.NotificationStatusFailed {
