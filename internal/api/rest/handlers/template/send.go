@@ -19,8 +19,15 @@ func (h Handler) SendSmsTemplated(c *gin.Context) {
 		h.responseFormatter.Error(c, derrors.ErrValidation)
 		return
 	}
-	// TODO: implement validator for request
-	// TODO: implement validator for mobile
+	if err := req.Validate(); err != nil {
+		_ = c.Error(err)
+		if errors.Is(err, constants.ErrExpiryDateTime) {
+			h.responseFormatter.ErrorMessage(c, err.Error(), http.StatusUnprocessableEntity)
+			return
+		}
+		h.responseFormatter.Error(c, derrors.ErrValidation)
+		return
+	}
 
 	rowClient, exists := c.Get("client")
 	if !exists {
@@ -35,6 +42,10 @@ func (h Handler) SendSmsTemplated(c *gin.Context) {
 
 	_ = c.Error(err)
 	if errors.Is(err, constants.ErrTemplateNotFound) {
+		h.responseFormatter.ErrorMessage(c, err.Error(), http.StatusUnprocessableEntity)
+		return
+	}
+	if errors.Is(err, constants.ErrTemplateParamsIsRequired) {
 		h.responseFormatter.ErrorMessage(c, err.Error(), http.StatusUnprocessableEntity)
 		return
 	}

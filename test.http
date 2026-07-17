@@ -1,5 +1,19 @@
+### SMS Gateway API scenarios
+# Run with the JetBrains HTTP Client and the "local" environment.
+# Assertions describe the intended API contract. A failing assertion exposes an
+# implementation gap; it should not be changed merely to match broken behavior.
 
-### Send SMS Templated - Valid Request (OTP)
+### 1. Health check
+GET {{base_url}}/health
+
+> {%
+client.test("health endpoint is available", function () {
+  client.assert(response.status === 200, "expected HTTP 200");
+});
+%}
+
+### 2. Send a valid OTP
+# @name sendValidOtp
 POST {{base_url}}/v1/internal/sms/template
 Content-Type: application/json
 ApiKey: {{api_key}}
@@ -12,31 +26,167 @@ ApiKey: {{api_key}}
   }
 }
 
-### Send SMS Templated - Valid Request (Multiple Params)
+> {%
+client.test("valid OTP is accepted", function () {
+  client.assert(response.status === 200, "expected HTTP 200");
+});
+%}
+
+### 3. Send a valid regular SMS without params
 POST {{base_url}}/v1/internal/sms/template
 Content-Type: application/json
 ApiKey: {{api_key}}
 
 {
   "mobile": "09123456789",
-  "template_code": "otp",
-  "params": {
-    "token": "123456",
-    "link": "https://example.com"
-  }
+  "template_code": "reward.kyc_done",
+  "params": {}
 }
 
-### Send SMS Templated - Missing Fields (Validation Error)
+> {%
+client.test("regular SMS is accepted", function () {
+  client.assert(response.status === 200, "expected HTTP 200");
+});
+%}
+
+### 4. VIP client uses the high-priority normal queue
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key_vip_client}}
+
+{
+  "mobile": "09123456789",
+  "template_code": "auth.otp",
+  "params": {"code": "123456"}
+}
+
+> {% client.test("VIP request is accepted", function () {
+  client.assert(response.status === 200, "expected HTTP 200");
+}); %}
+
+### 5. Express client uses the express queue
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key_express_client}}
+
+{
+  "mobile": "09123456789",
+  "template_code": "auth.otp",
+  "params": {"code": "123456"}
+}
+
+> {% client.test("Express request is accepted", function () {
+  client.assert(response.status === 200, "expected HTTP 200");
+}); %}
+
+### 6. VIP + Express client uses the express queue
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key_vip_express_client}}
+
+{
+  "mobile": "09123456789",
+  "template_code": "auth.otp",
+  "params": {"code": "123456"}
+}
+
+> {% client.test("VIP Express request is accepted", function () {
+  client.assert(response.status === 200, "expected HTTP 200");
+}); %}
+
+### 7. Missing API key
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+
+{
+  "mobile": "09123456789",
+  "template_code": "auth.otp",
+  "params": {"code": "123456"}
+}
+
+> {% client.test("missing API key is forbidden", function () {
+  client.assert(response.status === 403, "expected HTTP 403");
+}); %}
+
+### 8. Invalid API key
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: invalid-api-key
+
+{
+  "mobile": "09123456789",
+  "template_code": "auth.otp",
+  "params": {"code": "123456"}
+}
+
+> {% client.test("invalid API key is forbidden", function () {
+  client.assert(response.status === 403, "expected HTTP 403");
+}); %}
+
+### 9. Empty body
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key}}
+
+> {% client.test("empty body is rejected", function () {
+  client.assert(response.status === 422, "expected HTTP 422");
+}); %}
+
+### 10. Malformed JSON
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key}}
+
+{"mobile":"09123456789", "template_code":
+
+> {% client.test("malformed JSON is rejected", function () {
+  client.assert(response.status === 422, "expected HTTP 422");
+}); %}
+
+### 11. Missing required mobile
 POST {{base_url}}/v1/internal/sms/template
 Content-Type: application/json
 ApiKey: {{api_key}}
 
 {
-  "mobile": "",
-  "template_code": ""
+  "template_code": "auth.otp",
+  "params": {"code": "123456"}
 }
 
-### Send SMS Templated - Template Not Found
+> {% client.test("missing mobile is rejected", function () {
+  client.assert(response.status === 422, "expected HTTP 422");
+}); %}
+
+### 12. Invalid Iranian mobile number
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key}}
+
+{
+  "mobile": "123",
+  "template_code": "auth.otp",
+  "params": {"code": "123456"}
+}
+
+> {% client.test("invalid mobile is rejected", function () {
+  client.assert(response.status === 422, "expected HTTP 422");
+}); %}
+
+### 13. Missing template code
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key}}
+
+{
+  "mobile": "09123456789",
+  "params": {}
+}
+
+> {% client.test("missing template code is rejected", function () {
+  client.assert(response.status === 422, "expected HTTP 422");
+}); %}
+
+### 14. Unknown template
 POST {{base_url}}/v1/internal/sms/template
 Content-Type: application/json
 ApiKey: {{api_key}}
@@ -47,7 +197,11 @@ ApiKey: {{api_key}}
   "params": {}
 }
 
-### Send SMS Templated - Missing Params
+> {% client.test("unknown template is rejected", function () {
+  client.assert(response.status === 422, "expected HTTP 422");
+}); %}
+
+### 15. Missing required template params
 POST {{base_url}}/v1/internal/sms/template
 Content-Type: application/json
 ApiKey: {{api_key}}
@@ -58,84 +212,11 @@ ApiKey: {{api_key}}
   "params": {}
 }
 
-### Send SMS Templated - Invalid API Key
-POST {{base_url}}/v1/internal/sms/template
-Content-Type: application/json
-ApiKey: INVALID_KEY
+> {% client.test("missing template params are rejected", function () {
+  client.assert(response.status === 422, "expected HTTP 422");
+}); %}
 
-{
-  "mobile": "09123456789",
-  "template_code": "auth.otp",
-  "params": {
-    "code": "123456"
-  }
-}
-
-### Send SMS Templated - Missing API Key
-POST {{base_url}}/v1/internal/sms/template
-Content-Type: application/json
-
-{
-  "mobile": "09123456789",
-  "template_code": "auth.otp",
-  "params": {
-    "code": "123456"
-  }
-}
-
-### Send SMS Templated - Valid Request (VIP Client)
-POST {{base_url}}/v1/internal/sms/template
-Content-Type: application/json
-ApiKey: {{api_key_vip_client}}
-
-{
-  "mobile": "09123456789",
-  "template_code": "auth.otp",
-  "params": {
-    "code": "123456"
-  }
-}
-
-### Send SMS Templated - Valid Request (Express Client)
-POST {{base_url}}/v1/internal/sms/template
-Content-Type: application/json
-ApiKey: {{api_key_express_client}}
-
-{
-  "mobile": "09123456789",
-  "template_code": "auth.otp",
-  "params": {
-    "code": "123456"
-  }
-}
-
-### Send SMS Templated - Valid Request (VIP & Express Client)
-POST {{base_url}}/v1/internal/sms/template
-Content-Type: application/json
-ApiKey: {{api_key_vip_express_client}}
-
-{
-  "mobile": "09123456789",
-  "template_code": "auth.otp",
-  "params": {
-    "code": "123456"
-  }
-}
-
-### Send SMS Templated - Invalid Mobile Number
-POST {{base_url}}/v1/internal/sms/template
-Content-Type: application/json
-ApiKey: {{api_key}}
-
-{
-  "mobile": "123",
-  "template_code": "auth.otp",
-  "params": {
-    "code": "123456"
-  }
-}
-
-### Send SMS Templated - Extra Params
+### 16. Extra template params are ignored
 POST {{base_url}}/v1/internal/sms/template
 Content-Type: application/json
 ApiKey: {{api_key}}
@@ -145,6 +226,94 @@ ApiKey: {{api_key}}
   "template_code": "auth.otp",
   "params": {
     "code": "123456",
-    "extra": "value"
+    "extra": "ignored"
   }
 }
+
+> {% client.test("extra params do not prevent sending", function () {
+  client.assert(response.status === 200, "expected HTTP 200");
+}); %}
+
+### 17. Template whose provider is inactive
+# Seed data maps this template to provider2, which is inactive.
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key}}
+
+{
+  "mobile": "09123456789",
+  "template_code": "otp",
+  "params": {
+    "token": "123456",
+    "link": "https://example.com/login"
+  }
+}
+
+> {% client.test("inactive provider is rejected", function () {
+  client.assert(response.status === 400, "expected HTTP 400");
+}); %}
+
+### 18. Explicit future expiry
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key}}
+
+{
+  "mobile": "09123456789",
+  "template_code": "auth.otp",
+  "params": {"code": "123456"},
+  "expired_at": "2099-01-01T00:00:00Z"
+}
+
+> {% client.test("future expiry is accepted", function () {
+  client.assert(response.status === 200, "expected HTTP 200");
+}); %}
+
+### 19. Past expiry
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key}}
+
+{
+  "mobile": "09123456789",
+  "template_code": "auth.otp",
+  "params": {"code": "123456"},
+  "expired_at": "2020-01-01T00:00:00Z"
+}
+
+> {% client.test("past expiry is rejected", function () {
+  client.assert(response.status === 422, "expected HTTP 422");
+}); %}
+
+### 20. Invalid expiry format
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key}}
+
+{
+  "mobile": "09123456789",
+  "template_code": "auth.otp",
+  "params": {"code": "123456"},
+  "expired_at": "not-a-date"
+}
+
+> {% client.test("invalid expiry is rejected", function () {
+  client.assert(response.status === 422, "expected HTTP 422");
+}); %}
+
+### 21. Global rate limit reached
+# Prerequisite: set SMS_LIMIT_COUNT low, send enough successful messages during
+# one minute, then run this request. Express clients use the reserved capacity.
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key}}
+
+{
+  "mobile": "09123456789",
+  "template_code": "auth.otp",
+  "params": {"code": "123456"}
+}
+
+> {% client.test("rate-limited request is rejected", function () {
+  client.assert(response.status === 429, "expected HTTP 429");
+}); %}
