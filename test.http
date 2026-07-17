@@ -1,0 +1,150 @@
+
+### Send SMS Templated - Valid Request (OTP)
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key}}
+
+{
+  "mobile": "09123456789",
+  "template_code": "auth.otp",
+  "params": {
+    "code": "123456"
+  }
+}
+
+### Send SMS Templated - Valid Request (Multiple Params)
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key}}
+
+{
+  "mobile": "09123456789",
+  "template_code": "otp",
+  "params": {
+    "token": "123456",
+    "link": "https://example.com"
+  }
+}
+
+### Send SMS Templated - Missing Fields (Validation Error)
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key}}
+
+{
+  "mobile": "",
+  "template_code": ""
+}
+
+### Send SMS Templated - Template Not Found
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key}}
+
+{
+  "mobile": "09123456789",
+  "template_code": "non_existent_template",
+  "params": {}
+}
+
+### Send SMS Templated - Missing Params
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key}}
+
+{
+  "mobile": "09123456789",
+  "template_code": "auth.otp",
+  "params": {}
+}
+
+### Send SMS Templated - Invalid API Key
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: INVALID_KEY
+
+{
+  "mobile": "09123456789",
+  "template_code": "auth.otp",
+  "params": {
+    "code": "123456"
+  }
+}
+
+### Send SMS Templated - Missing API Key
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+
+{
+  "mobile": "09123456789",
+  "template_code": "auth.otp",
+  "params": {
+    "code": "123456"
+  }
+}
+
+### Send SMS Templated - Valid Request (VIP Client)
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key_vip_client}}
+
+{
+  "mobile": "09123456789",
+  "template_code": "auth.otp",
+  "params": {
+    "code": "123456"
+  }
+}
+
+### Send SMS Templated - Valid Request (Express Client)
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key_express_client}}
+
+{
+  "mobile": "09123456789",
+  "template_code": "auth.otp",
+  "params": {
+    "code": "123456"
+  }
+}
+
+### Send SMS Templated - Valid Request (VIP & Express Client)
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key_vip_express_client}}
+
+{
+  "mobile": "09123456789",
+  "template_code": "auth.otp",
+  "params": {
+    "code": "123456"
+  }
+}
+
+### Send SMS Templated - Invalid Mobile Number
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key}}
+
+{
+  "mobile": "123",
+  "template_code": "auth.otp",
+  "params": {
+    "code": "123456"
+  }
+}
+
+### Send SMS Templated - Extra Params
+POST {{base_url}}/v1/internal/sms/template
+Content-Type: application/json
+ApiKey: {{api_key}}
+
+{
+  "mobile": "09123456789",
+  "template_code": "auth.otp",
+  "params": {
+    "code": "123456",
+    "extra": "value"
+  }
+}

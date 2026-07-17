@@ -1,0 +1,1 @@
+ALTER TABLE "providers" ADD COLUMN "otp_template" TEXT;
